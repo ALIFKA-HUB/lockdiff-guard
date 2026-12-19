@@ -1,0 +1,17 @@
+{
+  "name": "fixture-npm-allow-scripts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Canonical npm/cli v12.2.3 (RFC npm/rfcs#868) package.json#allowScripts fixture verified from npm/cli@7acc37758c66bd6c7fb04d80e21b61c2e886a71a",
+  "allowScripts": {
+    "sharp@0.33.2": true,
+    "@parcel/watcher@2.5.1": true,
+    "esbuild@0.24.0 || 0.24.2": true,
+    "canvas": true,
+    "@scope/native-tool@*": true,
+    "core-js": false,
+    "telemetry-pkg@1.0.0": false,
+    "github:example/native-addon#0123456789abcdef": true,
+    "file:./vendor/local-addon": true
+  }
+}

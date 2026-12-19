@@ -1,0 +1,33 @@
+{
+  "name": "lockdiff-guard",
+  "version": "0.1.0",
+  "description": "Offline-first PR lockfile-diff security gatekeeper for package-lock.json v3 and pnpm-lock.yaml v9",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "lockdiff-guard": "./build/src/cli.js"
+  },
+  "files": [
+    "build/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "prepack": "npm run build:test && node -e \"require('node:fs').rmSync('build/tests',{recursive:true,force:true})\"",
+    "typecheck": "tsc --noEmit",
+    "build:test": "node -e \"require('node:fs').rmSync('build',{recursive:true,force:true})\" && tsc",
+    "verify:deps": "node scripts/verify-deps.mjs",
+    "test": "npm run build:test && node -e \"const fs=require('node:fs'),p=require('node:path'),cp=require('node:child_process');const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(p.join(d,e.name)):e.name.endsWith('.test.js')?[p.join(d,e.name)]:[]);const f=walk('build/tests').sort();if(!f.length)process.exit(1);process.exit(cp.spawnSync(process.execPath,['--test',...f],{stdio:'inherit'}).status??1)\""
+  },
+  "dependencies": {
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.43",
+    "esbuild": "0.28.2",
+    "typescript": "7.1.2"
+  }
+}
