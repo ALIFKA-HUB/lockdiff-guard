@@ -1,0 +1,51 @@
+lockdiff-guard: BLOCKED
+2 blocking finding(s); 1 warning(s), 1 info.
+Commits: 111111111111 -> 222222222222
+Files: 3 (1 lockfile, 1 policy, 1 ignored)
+
+Findings (4)
+[CRITICAL] LD006 dangerouslyAllowAllBuilds
+  File: pnpm-workspace.yaml
+  Entry: dangerouslyAllowAllBuilds
+  Change: false -> true
+  Why: dangerouslyAllowAllBuilds enabled in pnpm-workspace.yaml
+  Action: Remove dangerouslyAllowAllBuilds or explicitly allowlist only
+          required build packages.
+[HIGH] LD001 esbuild@0.24.1
+  File: package-lock.json
+  Entry: node_modules/esbuild
+  Change: absent -> true
+  Why: Install script flag appeared on existing package
+  Action: Review the package lifecycle script changes before approving.
+[MEDIUM] LD002 sharp@0.33.5
+  File: package-lock.json
+  Entry: node_modules/sharp
+  Change: (none) -> true
+  Why: Newly added package declares an install script flag
+  Action: Verify whether this new package requires install scripts to execute.
+[INFO] LD041 json-stable-stringify
+  File: package-lock.json
+  Entry: node_modules/fast-json
+  Change: fast-json -> json-stable-stringify
+  Why: Package alias detected: install path name "fast-json" resolves to
+       explicit name "json-stable-stringify".
+  Action: Informational: verify that the package alias is intentional.
+
+Offline scope
+- npm v3: npm v3 lockfile metadata (hasInstallScript, resolved, integrity, bin,
+  inBundle) is inspected offline; registry packument install scripts are not
+  fetched.
+- pnpm v9: pnpm v9.0 lockfile metadata (resolution, prepare, hasBin, patched,
+  overrides, patchedDependencies) is inspected offline; registry install
+  scripts and binNames are not observable offline.
+- Provenance/CVE: npm provenance attestation checks and CVE vulnerability
+  scanning are not performed offline.
+
+Suppressions
+  Suppressed findings: 2
+  Ignored files: 1
+  Allow hosts: packages.internal.example:443
+  Ignore rules: LD030
+  Ignore paths: fixtures/**
+
+Exit code: 1 (block, status: complete, fail-on: high)

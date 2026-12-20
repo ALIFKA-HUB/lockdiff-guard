@@ -1,0 +1,106 @@
+{
+  "schemaVersion": "1.0",
+  "toolVersion": "0.1.0",
+  "mode": "offline",
+  "baseCommit": "1111111111111111111111111111111111111111",
+  "headCommit": "2222222222222222222222222222222222222222",
+  "status": "complete",
+  "decision": "block",
+  "failOn": "high",
+  "summary": {
+    "blockingCount": 2,
+    "warningCount": 1,
+    "diagnosticErrorCount": 0,
+    "bySeverity": {
+      "critical": 1,
+      "high": 1,
+      "medium": 1,
+      "info": 1
+    }
+  },
+  "files": [
+    {
+      "path": "fixtures/package-lock.json",
+      "role": "lockfile",
+      "format": "npm-v3",
+      "changeKind": "ignored"
+    },
+    {
+      "path": "package-lock.json",
+      "role": "lockfile",
+      "format": "npm-v3",
+      "changeKind": "diff"
+    },
+    {
+      "path": "pnpm-workspace.yaml",
+      "role": "policy",
+      "format": "pnpm-workspace",
+      "changeKind": "diff"
+    }
+  ],
+  "findings": [
+    {
+      "ruleId": "LD006",
+      "severity": "critical",
+      "file": "pnpm-workspace.yaml",
+      "subject": "dangerouslyAllowAllBuilds",
+      "entryKey": "dangerouslyAllowAllBuilds",
+      "before": "false",
+      "after": "true",
+      "message": "dangerouslyAllowAllBuilds enabled in pnpm-workspace.yaml",
+      "action": "Remove dangerouslyAllowAllBuilds or explicitly allowlist only required build packages."
+    },
+    {
+      "ruleId": "LD001",
+      "severity": "high",
+      "file": "package-lock.json",
+      "subject": "esbuild@0.24.1",
+      "entryKey": "node_modules/esbuild",
+      "before": "absent",
+      "after": "true",
+      "message": "Install script flag appeared on existing package",
+      "action": "Review the package lifecycle script changes before approving."
+    },
+    {
+      "ruleId": "LD002",
+      "severity": "medium",
+      "file": "package-lock.json",
+      "subject": "sharp@0.33.5",
+      "entryKey": "node_modules/sharp",
+      "before": null,
+      "after": "true",
+      "message": "Newly added package declares an install script flag",
+      "action": "Verify whether this new package requires install scripts to execute."
+    },
+    {
+      "ruleId": "LD041",
+      "severity": "info",
+      "file": "package-lock.json",
+      "subject": "json-stable-stringify",
+      "entryKey": "node_modules/fast-json",
+      "before": "fast-json",
+      "after": "json-stable-stringify",
+      "message": "Package alias detected: install path name \"fast-json\" resolves to explicit name \"json-stable-stringify\".",
+      "action": "Informational: verify that the package alias is intentional."
+    }
+  ],
+  "diagnostics": [],
+  "suppressions": {
+    "allowHosts": [
+      "packages.internal.example:443"
+    ],
+    "ignorePaths": [
+      "fixtures/**"
+    ],
+    "ignoreRules": [
+      "LD030"
+    ],
+    "suppressedFindingCount": 2,
+    "ignoredFileCount": 1
+  },
+  "offlineScope": {
+    "npmV3": "npm v3 lockfile metadata (hasInstallScript, resolved, integrity, bin, inBundle) is inspected offline; registry packument install scripts are not fetched.",
+    "pnpmV9": "pnpm v9.0 lockfile metadata (resolution, prepare, hasBin, patched, overrides, patchedDependencies) is inspected offline; registry install scripts and binNames are not observable offline.",
+    "provenanceAndCve": "npm provenance attestation checks and CVE vulnerability scanning are not performed offline."
+  }
+}

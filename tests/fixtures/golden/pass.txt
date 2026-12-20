@@ -1,0 +1,23 @@
+lockdiff-guard: PASSED
+No risky structural or policy changes found.
+Commits: 111111111111 -> 222222222222
+Files: 1 (1 lockfile, 0 policy, 0 ignored)
+
+Offline scope
+- npm v3: npm v3 lockfile metadata (hasInstallScript, resolved, integrity, bin,
+  inBundle) is inspected offline; registry packument install scripts are not
+  fetched.
+- pnpm v9: pnpm v9.0 lockfile metadata (resolution, prepare, hasBin, patched,
+  overrides, patchedDependencies) is inspected offline; registry install
+  scripts and binNames are not observable offline.
+- Provenance/CVE: npm provenance attestation checks and CVE vulnerability
+  scanning are not performed offline.
+
+Suppressions
+  Suppressed findings: 0
+  Ignored files: 0
+  Allow hosts: none
+  Ignore rules: none
+  Ignore paths: none
+
+Exit code: 0 (pass, status: complete, fail-on: high)
