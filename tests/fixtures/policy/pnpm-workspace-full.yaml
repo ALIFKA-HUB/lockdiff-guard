@@ -1,0 +1,22 @@
+packages:
+  - "packages/*"
+allowBuilds:
+  esbuild: true
+  sharp: false
+  "@scope/native": "0.1.0"
+onlyBuiltDependencies:
+  - sharp
+  - esbuild
+  - esbuild
+ignoredBuiltDependencies:
+  - core-js
+dangerouslyAllowAllBuilds: false
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  - legacy-pkg
+minimumReleaseAge: 1440
+overrides:
+  lodash: "^4.17.21"
+  "foo>bar": "1.2.3"
+patchedDependencies:
+  "pkg-a@1.0.0": "patches/pkg-a.patch"

@@ -1,0 +1,33 @@
+{
+  "name": "fixture-app",
+  "version": "1.0.0",
+  "lockfileVersion": 3,
+  "requires": true,
+  "packages": {
+    "": {
+      "name": "fixture-app",
+      "version": "1.0.0",
+      "workspaces": ["packages/*"]
+    },
+    "packages/app": {
+      "name": "@fixture/app",
+      "version": "1.0.0"
+    },
+    "node_modules/corrupt-legacy": {
+      "version": "0.1.0",
+      "resolved": "not a valid url with secret=SUPER_SECRET_TOKEN",
+      "integrity": "md5-bad",
+      "hasInstallScript": "yes"
+    },
+    "node_modules/lodash": {
+      "version": "4.17.21",
+      "resolved": "https://registry.npmjs.org/lodash/-/lodash-4.17.21.tgz",
+      "integrity": "sha512-v2kDEe57lecTulaDIuNTPy3Ry4gLGJ6Z1O3vE1krgXZNrsQ+LFTGHVxVjcXPs17LhbZVGedAJv8XZ1tvj5FvSg=="
+    },
+    "node_modules/old-tool": {
+      "version": "1.0.0",
+      "resolved": "https://registry.npmjs.org/old-tool/-/old-tool-1.0.0.tgz",
+      "integrity": "sha512-AAAA"
+    }
+  }
+}

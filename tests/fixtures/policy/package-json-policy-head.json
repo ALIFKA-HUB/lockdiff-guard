@@ -1,0 +1,30 @@
+{
+  "name": "fixture-policy-pkg",
+  "version": "1.0.1",
+  "scripts": {
+    "test": "node --test --reporter=spec"
+  },
+  "allowScripts": {
+    "sharp@0.33.2": true,
+    "canvas": true
+  },
+  "overrides": {
+    "bar": {
+      "baz": "3.1.0",
+      ".": "2.0.0"
+    },
+    "foo": "1.0.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["sharp", "esbuild", "esbuild"],
+    "neverBuiltDependencies": ["core-js", "telemetry"],
+    "overrides": {
+      "lodash": "4.17.21",
+      "undici": "6.20.0"
+    },
+    "patchedDependencies": {
+      "dep@1.0.0": "patches/dep.patch",
+      "other@2.0.0": "patches/other.patch"
+    }
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "name": "fixture-app",
+  "version": "1.0.0",
+  "lockfileVersion": 3,
+  "requires": true,
+  "packages": {
+    "": {
+      "name": "fixture-app",
+      "version": "1.0.0",
+      "workspaces": ["packages/*"]
+    },
+    "packages/app": {
+      "name": "@fixture/app",
+      "version": "1.0.0",
+      "description": "Updated workspace metadata"
+    },
+    "node_modules/corrupt-legacy": {
+      "version": "0.1.0",
+      "resolved": "not a valid url with secret=SUPER_SECRET_TOKEN",
+      "integrity": "md5-bad",
+      "hasInstallScript": "yes"
+    },
+    "node_modules/lodash": {
+      "version": "4.17.22",
+      "resolved": "https://registry.npmjs.org/lodash/-/lodash-4.17.22.tgz",
+      "integrity": "sha512-BBBB",
+      "hasInstallScript": true
+    },
+    "node_modules/old-tool": {
+      "version": "1.0.0",
+      "resolved": "https://registry.npmjs.org/old-tool/-/old-tool-1.0.0.tgz",
+      "integrity": "sha512-AAAA"
+    },
+    "node_modules/my-alias": {
+      "name": "@scope/real-pkg",
+      "version": "2.0.0",
+      "resolved": "https://registry.npmjs.org/@scope/real-pkg/-/real-pkg-2.0.0.tgz",
+      "integrity": "sha512-CCCC",
+      "bin": "./cli.js"
+    },
+    "node_modules/escape-pkg": {
+      "version": "1.0.0",
+      "resolved": "file:../../outside-repo",
+      "link": true
+    },
+    "node_modules/git-dep": {
+      "version": "1.0.0",
+      "resolved": "git+https://github.com/ExampleOrg/Repo.git#deadbeef"
+    },
+    "node_modules/tarball-dep": {
+      "version": "1.0.0",
+      "resolved": "https://evil.example/pkg.tgz?token=SECRET_QUERY_VAL",
+      "integrity": "sha512-DDDD"
+    },
+    "packages/app/node_modules/hoisted-dep": {
+      "version": "3.0.0",
+      "resolved": "https://registry.npmjs.org/hoisted-dep/-/hoisted-dep-3.0.0.tgz",
+      "integrity": "sha512-EEEE",
+      "bin": {
+        "hdep": "./bin/run.js"
+      }
+    }
+  }
+}

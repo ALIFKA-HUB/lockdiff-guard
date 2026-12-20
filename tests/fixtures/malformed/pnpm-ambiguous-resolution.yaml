@@ -1,0 +1,7 @@
+lockfileVersion: '9.0'
+packages:
+  ambig@1.0.0:
+    resolution:
+      tarball: https://example.com/a.tgz
+      repo: git+https://github.com/org/repo.git
+      commit: deadbeef

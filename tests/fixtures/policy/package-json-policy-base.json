@@ -1,0 +1,27 @@
+{
+  "name": "fixture-policy-pkg",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node --test"
+  },
+  "allowScripts": {
+    "sharp@0.33.2": true
+  },
+  "overrides": {
+    "foo": "1.0.0",
+    "bar": {
+      ".": "2.0.0",
+      "baz": "3.0.0"
+    }
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["esbuild"],
+    "neverBuiltDependencies": ["core-js"],
+    "overrides": {
+      "lodash": "4.17.21"
+    },
+    "patchedDependencies": {
+      "dep@1.0.0": "patches/dep.patch"
+    }
+  }
+}
