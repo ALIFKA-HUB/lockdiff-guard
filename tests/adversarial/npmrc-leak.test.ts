@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { describe, it } from "node:test";
 import { normalizePolicyPair } from "../../src/adapters/policy.js";
 
@@ -218,15 +219,31 @@ describe("adversarial T-NPMRC-01: zero-secret leakage in policy adapter", () => 
         if (scenario.name === "credentials + userinfo + query + fragment") {
           assert.deepEqual(diffDelta.diagnostics, []);
           assert.equal(diffDelta.head.defaultRegistry.status, "present");
-          assert.equal(diffDelta.head.defaultRegistry.value.pathQuery, "/?token=<redacted>");
+          assert.match(
+            diffDelta.head.defaultRegistry.value.pathQuery,
+            /^\/\?token=sha256:[0-9a-f]{64}$/,
+          );
           assert.equal(
             diffDelta.head.defaultRegistry.value.publicUrl,
             "https://reg.test/?token=<redacted>",
           );
-          assert.equal(diffDelta.head.scopedRegistries.status, "present");
+          const unsaltedQueryHash = createHash("sha256").update(SENTINELS.query).digest("hex");
           assert.equal(
-            diffDelta.head.scopedRegistries.value["@myorg"]?.pathQuery,
-            "/npm/?apiKey=<redacted>",
+            diffDelta.head.defaultRegistry.value.pathQuery.includes(unsaltedQueryHash),
+            false,
+            "Unsalted SHA-256 of query sentinel must not appear in pathQuery",
+          );
+          assert.equal(diffDelta.head.scopedRegistries.status, "present");
+          const scopedPathQuery = diffDelta.head.scopedRegistries.value["@myorg"]?.pathQuery;
+          assert.ok(scopedPathQuery !== undefined);
+          assert.match(scopedPathQuery, /^\/npm\/\?apiKey=sha256:[0-9a-f]{64}$/);
+          const unsaltedScopedQueryHash = createHash("sha256")
+            .update(SENTINELS.scopedQuery)
+            .digest("hex");
+          assert.equal(
+            scopedPathQuery.includes(unsaltedScopedQueryHash),
+            false,
+            "Unsalted SHA-256 of scoped query sentinel must not appear in pathQuery",
           );
         } else {
           assert.ok(

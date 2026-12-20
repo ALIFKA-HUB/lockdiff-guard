@@ -93,8 +93,131 @@ describe("policy adapter: .npmrc", () => {
     const dCrlf = normalizePolicyPair(".npmrc", "npmrc", crlf, crlf);
     assert.deepEqual(dCrlf, dLf);
     assert.equal(dLf.head.defaultRegistry.status, "present");
-    assert.equal(dLf.head.defaultRegistry.value.pathQuery, "/?token=<redacted>");
+    assert.match(dLf.head.defaultRegistry.value.pathQuery, /^\/\?token=sha256:[0-9a-f]{64}$/);
     assert.equal(dLf.head.defaultRegistry.value.publicUrl, "https://registry.example/?token=<redacted>");
+    assert.equal(JSON.stringify(dLf).includes("token=abc"), false);
+  });
+
+  it("digests query-only changes on default and scoped registries while keeping publicUrl redacted", () => {
+    const base = [
+      "registry=https://registry.example/npm/?v=secret_query_one",
+      "@scope:registry=https://scoped.example/npm/?v=secret_scoped_one",
+      "",
+    ].join("\n");
+    const head = [
+      "registry=https://registry.example/npm/?v=secret_query_two",
+      "@scope:registry=https://scoped.example/npm/?v=secret_scoped_two",
+      "",
+    ].join("\n");
+
+    const delta = normalizePolicyPair(".npmrc", "npmrc", base, head);
+    assert.deepEqual(delta.diagnostics, []);
+    assert.equal(delta.base.defaultRegistry.status, "present");
+    assert.equal(delta.head.defaultRegistry.status, "present");
+    assert.equal(delta.base.scopedRegistries.status, "present");
+    assert.equal(delta.head.scopedRegistries.status, "present");
+
+    assert.equal(
+      delta.base.defaultRegistry.value.publicUrl,
+      "https://registry.example/npm/?v=<redacted>",
+    );
+    assert.equal(
+      delta.head.defaultRegistry.value.publicUrl,
+      delta.base.defaultRegistry.value.publicUrl,
+    );
+    assert.match(delta.base.defaultRegistry.value.pathQuery, /^\/npm\/\?v=sha256:[0-9a-f]{64}$/);
+    assert.match(delta.head.defaultRegistry.value.pathQuery, /^\/npm\/\?v=sha256:[0-9a-f]{64}$/);
+    assert.notEqual(
+      delta.base.defaultRegistry.value.pathQuery,
+      delta.head.defaultRegistry.value.pathQuery,
+    );
+
+    const baseScoped = delta.base.scopedRegistries.value["@scope"];
+    const headScoped = delta.head.scopedRegistries.value["@scope"];
+    assert.ok(baseScoped !== undefined && headScoped !== undefined);
+    assert.equal(baseScoped.publicUrl, "https://scoped.example/npm/?v=<redacted>");
+    assert.equal(headScoped.publicUrl, baseScoped.publicUrl);
+    assert.match(baseScoped.pathQuery, /^\/npm\/\?v=sha256:[0-9a-f]{64}$/);
+    assert.match(headScoped.pathQuery, /^\/npm\/\?v=sha256:[0-9a-f]{64}$/);
+    assert.notEqual(baseScoped.pathQuery, headScoped.pathQuery);
+
+    const serialized = JSON.stringify(delta);
+    for (const raw of [
+      "secret_query_one",
+      "secret_query_two",
+      "secret_scoped_one",
+      "secret_scoped_two",
+    ]) {
+      assert.equal(serialized.includes(raw), false, `Raw query value leaked: ${raw}`);
+    }
+  });
+
+  it("canonicalizes reordered query params and detects repeated-key value changes without leaks", () => {
+    const ordered = normalizePolicyPair(
+      ".npmrc",
+      "npmrc",
+      "registry=https://registry.example/?a=val_alpha&b=val_beta\n",
+      "registry=https://registry.example/?b=val_beta&a=val_alpha\n",
+    );
+    assert.deepEqual(ordered.diagnostics, []);
+    assert.equal(ordered.base.defaultRegistry.status, "present");
+    assert.equal(ordered.head.defaultRegistry.status, "present");
+    assert.equal(
+      ordered.base.defaultRegistry.value.pathQuery,
+      ordered.head.defaultRegistry.value.pathQuery,
+    );
+    assert.equal(
+      ordered.base.defaultRegistry.value.publicUrl,
+      ordered.head.defaultRegistry.value.publicUrl,
+    );
+    assert.match(
+      ordered.base.defaultRegistry.value.pathQuery,
+      /^\/\?a=sha256:[0-9a-f]{64}&b=sha256:[0-9a-f]{64}$/,
+    );
+    assert.equal(JSON.stringify(ordered).includes("val_alpha"), false);
+    assert.equal(JSON.stringify(ordered).includes("val_beta"), false);
+
+    const repeatedReordered = normalizePolicyPair(
+      ".npmrc",
+      "npmrc",
+      "registry=https://registry.example/?a=rep_val_one&a=rep_val_two\n",
+      "registry=https://registry.example/?a=rep_val_two&a=rep_val_one\n",
+    );
+    assert.deepEqual(repeatedReordered.diagnostics, []);
+    assert.equal(repeatedReordered.base.defaultRegistry.status, "present");
+    assert.equal(repeatedReordered.head.defaultRegistry.status, "present");
+    assert.equal(
+      repeatedReordered.base.defaultRegistry.value.pathQuery,
+      repeatedReordered.head.defaultRegistry.value.pathQuery,
+    );
+    assert.match(
+      repeatedReordered.base.defaultRegistry.value.pathQuery,
+      /^\/\?a=sha256:[0-9a-f]{64}&a=sha256:[0-9a-f]{64}$/,
+    );
+    assert.equal(JSON.stringify(repeatedReordered).includes("rep_val_one"), false);
+    assert.equal(JSON.stringify(repeatedReordered).includes("rep_val_two"), false);
+
+    const repeatedChanged = normalizePolicyPair(
+      ".npmrc",
+      "npmrc",
+      "registry=https://registry.example/?a=rep_val_one&a=rep_val_two\n",
+      "registry=https://registry.example/?a=rep_val_one&a=rep_val_three\n",
+    );
+    assert.deepEqual(repeatedChanged.diagnostics, []);
+    assert.equal(repeatedChanged.base.defaultRegistry.status, "present");
+    assert.equal(repeatedChanged.head.defaultRegistry.status, "present");
+    assert.notEqual(
+      repeatedChanged.base.defaultRegistry.value.pathQuery,
+      repeatedChanged.head.defaultRegistry.value.pathQuery,
+    );
+    assert.equal(
+      repeatedChanged.base.defaultRegistry.value.publicUrl,
+      repeatedChanged.head.defaultRegistry.value.publicUrl,
+    );
+    const serializedChanged = JSON.stringify(repeatedChanged);
+    for (const raw of ["rep_val_one", "rep_val_two", "rep_val_three"]) {
+      assert.equal(serializedChanged.includes(raw), false, `Raw query value leaked: ${raw}`);
+    }
   });
 
   it("preserves base snapshot on deletion so LD007/LD015 trigger", () => {

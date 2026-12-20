@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   canonicalizeNestedTree,
   canonicalizeUrl,
@@ -545,15 +546,30 @@ function hasInvalidNpmrcChar(text: string): boolean {
   return false;
 }
 
-function redactCanonicalUrl(url: CanonicalUrl): CanonicalUrl {
+function digestCanonicalUrlQuery(url: CanonicalUrl): CanonicalUrl {
   const qIdx = url.pathQuery.indexOf("?");
   if (qIdx === -1) return url;
   const pathname = url.pathQuery.slice(0, qIdx);
-  const pubQIdx = url.publicUrl.indexOf("?");
-  const redactedQuery = pubQIdx === -1 ? "" : url.publicUrl.slice(pubQIdx);
+  const rawQuery = url.pathQuery.slice(qIdx + 1);
+  const pairs: [string, string][] = [];
+  for (const part of rawQuery.split("&")) {
+    if (part.length === 0) continue;
+    const eqIdx = part.indexOf("=");
+    const encodedKey = eqIdx === -1 ? part : part.slice(0, eqIdx);
+    const encodedVal = eqIdx === -1 ? "" : part.slice(eqIdx + 1);
+    const digest = createHash("sha256")
+      .update("lockdiff-guard:npmrc-query:v1\0")
+      .update(encodedKey)
+      .update("\0")
+      .update(encodedVal)
+      .digest("hex");
+    pairs.push([encodedKey, digest]);
+  }
+  pairs.sort((a, b) => compareCodePoint(a[0], b[0]) || compareCodePoint(a[1], b[1]));
+  const pathQuery = `${pathname}?${pairs.map(([k, d]) => `${k}=sha256:${d}`).join("&")}`;
   return {
     ...url,
-    pathQuery: `${pathname}${redactedQuery}`,
+    pathQuery,
   };
 }
 
@@ -811,13 +827,13 @@ function parseNpmrcText(
       continue;
     }
 
-    const redacted = redactCanonicalUrl(canonical.value);
+    const digested = digestCanonicalUrlQuery(canonical.value);
     if (targetKind === "registry") {
       if (defaultRegistry.status !== "unknown") {
-        defaultRegistry = evidencePresent(redacted);
+        defaultRegistry = evidencePresent(digested);
       }
     } else {
-      scopedEntries.set(scope, redacted);
+      scopedEntries.set(scope, digested);
     }
   }
 
