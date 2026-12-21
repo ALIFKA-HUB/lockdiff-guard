@@ -1,0 +1,33 @@
+name: "lockdiff-guard"
+description: "Offline PR lockfile-diff and policy security gatekeeper for npm v3 and pnpm v9"
+inputs:
+  fail-on:
+    description: "Minimum severity that fails the check (critical, high, medium, none)"
+    required: false
+    default: "high"
+  allow-hosts:
+    description: "HTTPS host[:port] allowlist entries (newline or comma separated)"
+    required: false
+    default: ""
+  ignore-paths:
+    description: "POSIX globs relative to repo root to ignore (newline or comma separated)"
+    required: false
+    default: ""
+  ignore-rules:
+    description: "Valid LDxxx rule IDs to suppress (newline or comma separated)"
+    required: false
+    default: ""
+outputs:
+  status:
+    description: "Scan completeness status (complete or incomplete)"
+  decision:
+    description: "Gate decision (pass, block, or error)"
+  blocking-count:
+    description: "Number of blocking findings after suppression and deduplication"
+  warning-count:
+    description: "Number of non-blocking, non-info findings"
+  diagnostic-count:
+    description: "Number of error-level diagnostics"
+runs:
+  using: "node24"
+  main: "dist/index.js"
