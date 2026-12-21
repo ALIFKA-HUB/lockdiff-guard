@@ -215,7 +215,7 @@ Dipecah menjadi 7 subtask kecil (~30–45 menit masing-masing) dengan manifest I
 
 #### Task 12a: Benchmark Performa & Memori (`scripts/bench.mjs`)
 - **Files:** Create `scripts/bench.mjs`.
-- **Acceptance:** Lockfile sintetis **5.000 entri** (npm v3 & pnpm v9.0, 200 entri berubah) membuktikan waktu `<1.0s` dan peak RSS `<150 MB` pada Node 20/24; output tercatat untuk dokumentasi README.
+- **Acceptance:** Lockfile sintetis diukur per skenario pada subprocess terisolasi menggunakan `process.resourceUsage().maxRSS` (KiB ÷ 1024 → MiB) dengan 200 entri berubah: `package-lock.json` v3 (**5.000 paket**) `<1.0s` (`1000 ms`) dan `maxRSS <150 MiB`; `pnpm-lock.yaml` v9.0 (**5.000 `packages` + 5.000 `snapshots` = 10.000 entri YAML per file**) `<2.0s` (`2000 ms`) dan `maxRSS <256 MiB` (selaras dengan `02-design.md` §1). Asersi `--assert` wajib memverifikasi `status === "complete"`, `diagnosticErrorCount === 0`, serta `decision` dan jumlah `findings` sesuai ekspektasi selain batas waktu dan `maxRSS`; output tercatat untuk dokumentasi README.
 
 #### Task 12b: Supply-Chain & Reproducible Bundle Gate (`T-SUPPLY-01`, `T-RELEASE-01`)
 - **Files:** Update `.github/workflows/ci.yml`, `scripts/verify-bundle.mjs`.

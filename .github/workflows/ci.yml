@@ -17,12 +17,18 @@ jobs:
         node-version: [20, 22, 24]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node-version }}
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npm run verify:deps
+      - run: npm run verify:bundle
       - run: npm test
+      - name: Verify committed Action bundle matches clean rebuild
+        if: runner.os == 'Linux' && matrix.node-version == 24
+        run: |
+          npm run build:action
+          git diff --exit-code dist/index.js

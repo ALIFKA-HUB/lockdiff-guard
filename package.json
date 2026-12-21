@@ -19,7 +19,10 @@
     "prepack": "npm run build:test && node -e \"require('node:fs').rmSync('build/tests',{recursive:true,force:true})\"",
     "typecheck": "tsc --noEmit",
     "build:test": "node -e \"require('node:fs').rmSync('build',{recursive:true,force:true})\" && tsc",
+    "build:action": "node scripts/build-action.mjs",
     "verify:deps": "node scripts/verify-deps.mjs",
+    "verify:bundle": "node scripts/verify-bundle.mjs",
+    "bench": "npm run build:test && node scripts/bench.mjs",
     "test": "npm run build:test && node -e \"const fs=require('node:fs'),p=require('node:path'),cp=require('node:child_process');const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(p.join(d,e.name)):e.name.endsWith('.test.js')?[p.join(d,e.name)]:[]);const f=walk('build/tests').sort();if(!f.length)process.exit(1);process.exit(cp.spawnSync(process.execPath,['--test',...f],{stdio:'inherit'}).status??1)\""
   },
   "dependencies": {
