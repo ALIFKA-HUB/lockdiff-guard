@@ -47,13 +47,13 @@ Before releasing or updating consumers, verify dependencies, bundle contents, an
 - Run `npm run verify:deps` and `npm run verify:bundle`.
 - Verify the bundled GitHub Action artifact:
   - File: `dist/index.js`
-  - Size: `859,179` bytes
-  - SHA-256: `371a8f1065fc1e9e42b01eeb4ce7fa2cec55b37f30866d284fca455977ba6e2c`
+  - Size: `860,985` bytes
+  - SHA-256: `dc4f87e636e6a30ea5e7be2995e18fecf3f0888e8bdbd61d388084516059003c`
   - Bundled inputs: `94` files strictly under `src/` and `node_modules/yaml/`
   - Third-party notice: The upstream `yaml@2.9.1` ISC copyright and permission notice is embedded verbatim in the `/*! ... */` header banner of `dist/index.js` (the repository itself remains MIT-licensed in [LICENSE](LICENSE)).
 - Pin the GitHub Action by full commit SHA:
   ```yaml
-  uses: ALIFKA-HUB/lockdiff-guard@<40-char-sha> # v0.1.0
+  uses: ALIFKA-HUB/lockdiff-guard@05795ac55e797b64b2bddf86f4508c48cd9c1c01 # v0.1.1
   ```
 - Pin companion Actions used in workflows by full commit SHA, for example:
   - `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`
