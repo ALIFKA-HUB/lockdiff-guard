@@ -1,0 +1,45 @@
+name: Rule or detection request
+description: Propose a new offline lockfile or policy detection rule
+title: "rule: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        `lockdiff-guard` is strictly offline and zero-network. Rules must be evaluated deterministically from lockfile and local policy diffs alone (no registry packument fetches, provenance attestations, or CVE database lookups).
+  - type: textarea
+    id: threat
+    attributes:
+      label: Threat scenario and proposed severity
+      description: Describe the supply-chain risk and suggest a single fixed severity (`critical`, `high`, `medium`, or `info`).
+    validations:
+      required: true
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Target file scope
+      multiple: true
+      options:
+        - "package-lock.json (v3)"
+        - "pnpm-lock.yaml (v9.0)"
+        - ".npmrc"
+        - "pnpm-workspace.yaml"
+        - "package.json"
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Minimal non-sensitive diff example
+      description: Provide synthetic base and head snippets illustrating the change to detect.
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Confirmations
+      options:
+        - label: This detection can be evaluated strictly offline and deterministically from lockfile/policy diffs alone
+          required: true
+        - label: The example contains no real secrets, tokens, or private URLs
+          required: true
