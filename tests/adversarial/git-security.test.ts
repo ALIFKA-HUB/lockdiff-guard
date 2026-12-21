@@ -11,6 +11,7 @@ import {
   execFileSafe,
   isPathInsideBoundary,
   parseRawDiffZ,
+  resolveActionRefs,
   resolveCliRefs,
   resolveTrustedGitExecutable,
   runGitCommand,
@@ -89,6 +90,30 @@ function commitTree(
   }
   args.push("-m", message);
   return git(dir, args);
+}
+
+function resolveQualifiedWindowsCmdExe(
+  env: NodeJS.ProcessEnv = process.env,
+  pathExists: (candidate: string) => boolean = existsSync,
+): string {
+  const comspec = (env["COMSPEC"] ?? env["ComSpec"])?.trim();
+  if (
+    comspec !== undefined &&
+    comspec.length > 0 &&
+    path.win32.isAbsolute(comspec) &&
+    path.win32.basename(comspec).toLowerCase() === "cmd.exe" &&
+    pathExists(comspec)
+  ) {
+    return comspec;
+  }
+  const systemRoot = (env["SystemRoot"] ?? env["SYSTEMROOT"])?.trim();
+  if (systemRoot !== undefined && systemRoot.length > 0 && path.win32.isAbsolute(systemRoot)) {
+    const candidate = path.win32.join(systemRoot, "System32", "cmd.exe");
+    if (pathExists(candidate)) {
+      return candidate;
+    }
+  }
+  throw new Error("Unable to resolve qualified absolute system cmd.exe path");
 }
 
 describe("T-GIT-01: git acquisition & mode hardening", () => {
@@ -171,8 +196,10 @@ describe("T-GIT-01: git acquisition & mode hardening", () => {
           assert.equal(resolveTrustedGitExecutable({ PATH: extNmBin }, nestedCwd), null);
           assert.equal(resolveTrustedGitExecutable({ PATH: nmBinDir }, extNestedCwd), null);
 
+          const cmdExe = resolveQualifiedWindowsCmdExe();
+          assert.equal(path.win32.isAbsolute(cmdExe), true);
           const getShortPath = (target: string): string =>
-            execFileSync("cmd.exe", ["/d", "/c", "for %I in (.) do @echo %~sI"], {
+            execFileSync(cmdExe, ["/d", "/c", "for %I in (.) do @echo %~sI"], {
               cwd: target,
               windowsHide: true,
               encoding: "utf8",
@@ -614,6 +641,210 @@ describe("T-GIT-01: git acquisition & mode hardening", () => {
       assert.equal(res.ok, false);
       assert.equal(res.code, "GIT_OUTPUT_TOO_LARGE");
     });
+  });
+
+  it("qualifies system cmd.exe path strictly without falling back to unqualified executable (Issue #6 / R4-02)", () => {
+    const winCmd = "C:\\Windows\\System32\\cmd.exe";
+    const altCmd = "D:\\CustomWin\\System32\\cmd.exe";
+    assert.equal(
+      resolveQualifiedWindowsCmdExe({ COMSPEC: winCmd }, (p) => p === winCmd),
+      winCmd,
+    );
+    assert.equal(
+      resolveQualifiedWindowsCmdExe({ ComSpec: altCmd }, (p) => p === altCmd),
+      altCmd,
+    );
+    for (const badComspec of ["cmd.exe", ".\\cmd.exe", "C:\\Tools\\pwsh.exe"]) {
+      assert.equal(
+        resolveQualifiedWindowsCmdExe(
+          { COMSPEC: badComspec, SystemRoot: "C:\\Windows" },
+          (p) => p === winCmd,
+        ),
+        winCmd,
+      );
+    }
+    assert.equal(
+      resolveQualifiedWindowsCmdExe(
+        { COMSPEC: winCmd, SYSTEMROOT: "C:\\Windows" },
+        (p) => p === winCmd,
+      ),
+      winCmd,
+    );
+    assert.throws(
+      () =>
+        resolveQualifiedWindowsCmdExe(
+          { COMSPEC: "cmd.exe", SystemRoot: "Windows" },
+          () => true,
+        ),
+      /qualified absolute system cmd\.exe/,
+    );
+    assert.throws(
+      () =>
+        resolveQualifiedWindowsCmdExe(
+          { COMSPEC: winCmd, SystemRoot: "C:\\Windows" },
+          () => false,
+        ),
+      /qualified absolute system cmd\.exe/,
+    );
+  });
+
+  it("preserves GIT_OUTPUT_TOO_LARGE across revParseCommit, checkNotShallow, rev-list, and runMergeBase without leaking raw messages (Issue #6 / R4-01)", async () => {
+    const sentinel = "SECRET_GIT_OUTPUT_SENTINEL_a1b2c3";
+    const expectedMsg = "Git command output exceeded maximum buffer size";
+    const sha40A = "a".repeat(40);
+    const sha40B = "b".repeat(40);
+    const sha40M = "c".repeat(40);
+
+    const makeSequenceRunner = (
+      responses: readonly string[],
+      failAt: number,
+      code: "GIT_OUTPUT_TOO_LARGE" | "GIT_COMMAND_FAILED",
+    ): { readonly runner: GitCommandRunner; readonly getCalls: () => number } => {
+      let idx = 0;
+      return {
+        runner: async () => {
+          const cur = idx;
+          idx += 1;
+          if (cur === failAt) {
+            return { ok: false, code, message: sentinel };
+          }
+          const resp = responses[cur];
+          if (resp === undefined) {
+            throw new Error(`unexpected extra command at index ${cur}`);
+          }
+          return { ok: true, stdout: Buffer.from(`${resp}\n`, "utf8") };
+        },
+        getCalls: () => idx,
+      };
+    };
+
+    const assertTooLarge = (
+      res: Awaited<ReturnType<typeof resolveCliRefs>>,
+      expectedBase: string | null,
+      expectedHead: string | null,
+      label: string,
+    ): void => {
+      assert.equal(res.ok, false, label);
+      assert.equal(res.baseCommit, expectedBase, label);
+      assert.equal(res.headCommit, expectedHead, label);
+      assert.equal(res.diagnostics.length, 1, label);
+      assert.equal(res.diagnostics[0]?.code, "GIT_OUTPUT_TOO_LARGE", label);
+      assert.equal(res.diagnostics[0]?.message, expectedMsg, label);
+      assert.equal(res.diagnostics[0]?.message.includes(sentinel), false, label);
+    };
+
+    const cliSteps: ReadonlyArray<{
+      readonly label: string;
+      readonly failAt: number;
+      readonly expectedBase: string | null;
+      readonly expectedHead: string | null;
+    }> = [
+      { label: "cli base rev-parse", failAt: 0, expectedBase: null, expectedHead: null },
+      { label: "cli head rev-parse", failAt: 1, expectedBase: sha40A, expectedHead: null },
+      { label: "cli checkNotShallow", failAt: 2, expectedBase: sha40A, expectedHead: sha40B },
+      { label: "cli merge-base", failAt: 3, expectedBase: sha40A, expectedHead: sha40B },
+    ];
+    for (const step of cliSteps) {
+      const seq = makeSequenceRunner(
+        [sha40A, sha40B, "false", sha40M],
+        step.failAt,
+        "GIT_OUTPUT_TOO_LARGE",
+      );
+      const res = await resolveCliRefs({
+        base: "main",
+        head: "feat",
+        cwd: process.cwd(),
+        commandRunner: seq.runner,
+      });
+      assert.equal(seq.getCalls(), step.failAt + 1, step.label);
+      assertTooLarge(res, step.expectedBase, step.expectedHead, step.label);
+    }
+
+    const actionMergeSteps = [
+      { label: "action rev-list", failAt: 0 },
+      { label: "action merge parentCheck", failAt: 1 },
+      { label: "action merge eventHeadCheck", failAt: 2 },
+      { label: "action merge headCheck", failAt: 3 },
+    ] as const;
+    for (const step of actionMergeSteps) {
+      const seq = makeSequenceRunner(
+        [`${sha40M} ${sha40A} ${sha40B}`, sha40A, sha40B, sha40M],
+        step.failAt,
+        "GIT_OUTPUT_TOO_LARGE",
+      );
+      const res = await resolveActionRefs({
+        eventBaseSha: sha40A,
+        eventHeadSha: sha40B,
+        cwd: process.cwd(),
+        commandRunner: seq.runner,
+      });
+      assert.equal(seq.getCalls(), step.failAt + 1, step.label);
+      assertTooLarge(res, null, null, step.label);
+    }
+
+    const actionFallbackSteps = [
+      { label: "action fallback checkNotShallow", failAt: 1 },
+      { label: "action fallback baseExists", failAt: 2 },
+      { label: "action fallback headExists", failAt: 3 },
+      { label: "action fallback runMergeBase", failAt: 4 },
+    ] as const;
+    for (const step of actionFallbackSteps) {
+      const seq = makeSequenceRunner(
+        [sha40B, "false", sha40A, sha40B, sha40M],
+        step.failAt,
+        "GIT_OUTPUT_TOO_LARGE",
+      );
+      const res = await resolveActionRefs({
+        eventBaseSha: sha40A,
+        eventHeadSha: sha40B,
+        cwd: process.cwd(),
+        commandRunner: seq.runner,
+      });
+      assert.equal(seq.getCalls(), step.failAt + 1, step.label);
+      assertTooLarge(res, null, null, step.label);
+    }
+
+    // Positive controls: GIT_COMMAND_FAILED still maps to contextual fallback codes without leaking sentinel.
+    const cliRefFailSeq = makeSequenceRunner([], 0, "GIT_COMMAND_FAILED");
+    const cliRefFail = await resolveCliRefs({
+      base: "main",
+      head: "feat",
+      cwd: process.cwd(),
+      commandRunner: cliRefFailSeq.runner,
+    });
+    assert.equal(cliRefFail.ok, false);
+    assert.equal(cliRefFail.diagnostics[0]?.code, "GIT_REF_NOT_FOUND");
+    assert.equal(cliRefFail.diagnostics[0]?.message.includes(sentinel), false);
+
+    const cliMergeFailSeq = makeSequenceRunner(
+      [sha40A, sha40B, "false"],
+      3,
+      "GIT_COMMAND_FAILED",
+    );
+    const cliMergeFail = await resolveCliRefs({
+      base: "main",
+      head: "feat",
+      cwd: process.cwd(),
+      commandRunner: cliMergeFailSeq.runner,
+    });
+    assert.equal(cliMergeFail.ok, false);
+    assert.equal(cliMergeFail.diagnostics[0]?.code, "GIT_MERGE_BASE_FAILED");
+    assert.equal(cliMergeFail.diagnostics[0]?.message.includes(sentinel), false);
+
+    const actionRefFailSeq = makeSequenceRunner(
+      [sha40B, "false"],
+      2,
+      "GIT_COMMAND_FAILED",
+    );
+    const actionRefFail = await resolveActionRefs({
+      eventBaseSha: sha40A,
+      eventHeadSha: sha40B,
+      cwd: process.cwd(),
+      commandRunner: actionRefFailSeq.runner,
+    });
+    assert.equal(actionRefFail.ok, false);
+    assert.equal(actionRefFail.diagnostics[0]?.code, "GIT_SHALLOW_CHECKOUT");
+    assert.equal(actionRefFail.diagnostics[0]?.message.includes(sentinel), false);
   });
 });
 
