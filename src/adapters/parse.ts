@@ -2113,6 +2113,12 @@ function parseYamlStreamBounded(
                 ),
               };
             }
+            if (lexeme.includes("%")) {
+              return {
+                ok: false,
+                result: fail("PARSE_YAML_UNSUPPORTED_TAG", file, "Unsupported YAML tag"),
+              };
+            }
           }
           if (lineHasTag) {
             return {

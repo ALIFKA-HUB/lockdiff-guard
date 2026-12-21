@@ -975,13 +975,15 @@ describe("E2E all-sink T-NPMRC-01 and T-OUTPUT-01", () => {
         "diagnostic-count": "1",
       });
 
-      // Directory as GITHUB_OUTPUT on a clean pass run (P2-1a)
+      // Directory as GITHUB_OUTPUT on a clean pass run (P2-1a) + valid GITHUB_STEP_SUMMARY (Issue #4)
       const stdoutOutFail: string[] = [];
+      const sumOutFail = path.join(root, "summary-out-fail.md");
       const code2 = await runAction({
         cwd: repo,
         env: makeEnv({
           GITHUB_EVENT_NAME: "pull_request",
           GITHUB_EVENT_PATH: eventPath,
+          GITHUB_STEP_SUMMARY: sumOutFail,
           GITHUB_OUTPUT: root,
         }),
         stdout: (c) => stdoutOutFail.push(c),
@@ -994,8 +996,13 @@ describe("E2E all-sink T-NPMRC-01 and T-OUTPUT-01", () => {
         outFailLines[outFailLines.length - 1],
         "lockdiff-guard: error (status=incomplete, blocking=0, warnings=0, diagnostics=1)",
       );
+      const sumOutFailText = readFileSync(sumOutFail, "utf8");
+      assert.ok(Buffer.byteLength(sumOutFailText, "utf8") < MAX_MARKDOWN_BYTES);
+      assert.ok(sumOutFailText.includes("## lockdiff-guard: INCOMPLETE"));
+      assert.ok(sumOutFailText.includes("ACTION\\_OUTPUT\\_WRITE\\_FAILED"));
+      assert.equal(sumOutFailText.includes("## lockdiff-guard: PASSED"), false);
 
-      // Directory as GITHUB_OUTPUT on a 12-blocking-findings run (P2-1b)
+      // Directory as GITHUB_OUTPUT on a 12-blocking-findings run (P2-1b) + valid GITHUB_STEP_SUMMARY (Issue #4)
       const blockingRepo = path.join(root, "blocking-repo");
       const basePkgs: Record<string, Record<string, unknown>> = {};
       const headPkgs: Record<string, Record<string, unknown>> = {};
@@ -1026,11 +1033,13 @@ describe("E2E all-sink T-NPMRC-01 and T-OUTPUT-01", () => {
       );
 
       const stdoutBlockOutFail: string[] = [];
+      const sumBlockOutFail = path.join(root, "summary-block-out-fail.md");
       const codeBlockOutFail = await runAction({
         cwd: blockingRepo,
         env: makeEnv({
           GITHUB_EVENT_NAME: "pull_request",
           GITHUB_EVENT_PATH: blockingEventPath,
+          GITHUB_STEP_SUMMARY: sumBlockOutFail,
           GITHUB_OUTPUT: root,
         }),
         stdout: (c) => stdoutBlockOutFail.push(c),
@@ -1047,6 +1056,12 @@ describe("E2E all-sink T-NPMRC-01 and T-OUTPUT-01", () => {
         blockOutFailLines[blockOutFailLines.length - 1],
         "lockdiff-guard: error (status=incomplete, blocking=12, warnings=0, diagnostics=1)",
       );
+      const sumBlockOutFailText = readFileSync(sumBlockOutFail, "utf8");
+      assert.ok(Buffer.byteLength(sumBlockOutFailText, "utf8") < MAX_MARKDOWN_BYTES);
+      assert.ok(sumBlockOutFailText.includes("## lockdiff-guard: INCOMPLETE"));
+      assert.ok(sumBlockOutFailText.includes("ACTION\\_OUTPUT\\_WRITE\\_FAILED"));
+      assert.equal(sumBlockOutFailText.includes("## lockdiff-guard: BLOCKED"), false);
+      assert.ok(sumBlockOutFailText.includes("blk-pkg-00"));
 
       // Directory as GITHUB_STEP_SUMMARY on a blocking report (P3-4)
       const stdoutBlockSumFail: string[] = [];
@@ -1142,6 +1157,26 @@ describe("E2E all-sink T-NPMRC-01 and T-OUTPUT-01", () => {
         assert.ok(stdoutSym.join("").includes("ACTION_SUMMARY_WRITE_FAILED"));
         assert.ok(stdoutSym.join("").includes("ACTION_OUTPUT_WRITE_FAILED"));
         assert.equal(readFileSync(realTarget, "utf8"), "");
+
+        // Valid GITHUB_STEP_SUMMARY with symlink GITHUB_OUTPUT (Issue #4)
+        const sumSymOut = path.join(root, "summary-sym-out.md");
+        const stdoutSymOutOnly: string[] = [];
+        const code5 = await runAction({
+          cwd: repo,
+          env: makeEnv({
+            GITHUB_EVENT_NAME: "pull_request",
+            GITHUB_EVENT_PATH: eventPath,
+            GITHUB_STEP_SUMMARY: sumSymOut,
+            GITHUB_OUTPUT: linkSink,
+          }),
+          stdout: (c) => stdoutSymOutOnly.push(c),
+        });
+        assert.equal(code5, 2);
+        assert.equal(readFileSync(realTarget, "utf8"), "");
+        const sumSymOutText = readFileSync(sumSymOut, "utf8");
+        assert.ok(sumSymOutText.includes("## lockdiff-guard: INCOMPLETE"));
+        assert.ok(sumSymOutText.includes("ACTION\\_OUTPUT\\_WRITE\\_FAILED"));
+        assert.equal(sumSymOutText.includes("## lockdiff-guard: PASSED"), false);
       }
     });
   });

@@ -484,14 +484,12 @@ function validatePullRequestEvent(env: NodeJS.ProcessEnv): EventValidationResult
   return { ok: true, baseSha, headSha };
 }
 
-function appendFileHardened(filePath: string, content: string): boolean {
+function openAppendFileHardened(filePath: string): number | null {
   if (filePath.length === 0 || filePath.includes("\0")) {
-    return false;
+    return null;
   }
 
   let fd: number | null = null;
-  let wroteAll = false;
-  let closeOk = true;
   try {
     let lst: Stats | null = null;
     try {
@@ -499,12 +497,12 @@ function appendFileHardened(filePath: string, content: string): boolean {
     } catch (err) {
       const code = (err as NodeJS.ErrnoException | null)?.code;
       if (code !== "ENOENT") {
-        return false;
+        return null;
       }
     }
 
     if (lst !== null && (lst.isSymbolicLink() || !lst.isFile())) {
-      return false;
+      return null;
     }
 
     fd = openSync(
@@ -514,9 +512,30 @@ function appendFileHardened(filePath: string, content: string): boolean {
     );
     const fst = fstatSync(fd);
     if (!fst.isFile() || (lst !== null && !sameFileIdentity(lst, fst))) {
-      return false;
+      try {
+        closeSync(fd);
+      } catch {
+        // Ignore close failure on rejected descriptor.
+      }
+      return null;
     }
+    return fd;
+  } catch {
+    if (fd !== null) {
+      try {
+        closeSync(fd);
+      } catch {
+        // Ignore close failure on failed open path.
+      }
+    }
+    return null;
+  }
+}
 
+function writeAndCloseHardened(fd: number, content: string): boolean {
+  let wroteAll = false;
+  let closeOk = true;
+  try {
     const buf = Buffer.from(content, "utf8");
     let offset = 0;
     while (offset < buf.byteLength) {
@@ -530,15 +549,21 @@ function appendFileHardened(filePath: string, content: string): boolean {
   } catch {
     return false;
   } finally {
-    if (fd !== null) {
-      try {
-        closeSync(fd);
-      } catch {
-        closeOk = false;
-      }
+    try {
+      closeSync(fd);
+    } catch {
+      closeOk = false;
     }
   }
   return wroteAll && closeOk;
+}
+
+function appendFileHardened(filePath: string, content: string): boolean {
+  const fd = openAppendFileHardened(filePath);
+  if (fd === null) {
+    return false;
+  }
+  return writeAndCloseHardened(fd, content);
 }
 
 function isValidOutputValue(name: ActionOutputName, value: unknown): value is string {
@@ -609,61 +634,102 @@ function formatStatusLine(report: ScanReport): string {
   return `lockdiff-guard: ${report.decision} (status=${report.status}, blocking=${report.summary.blockingCount}, warnings=${report.summary.warningCount}, diagnostics=${report.summary.diagnosticErrorCount})\n`;
 }
 
+const OUTPUT_FAILURE_SUMMARY_ADDENDUM =
+  "\n---\n\n> **Action Output Error (`ACTION_OUTPUT_WRITE_FAILED`):** Failed to write GitHub Action outputs. Final decision overridden to `error` (`incomplete`, exit code `2`).\n";
+
 function emitSinks(
   initialReport: ScanReport,
   env: NodeJS.ProcessEnv,
   writeStdout: (chunk: string) => void,
 ): 0 | 1 | 2 {
   let report = initialReport;
-
-  // Step 1: $GITHUB_STEP_SUMMARY
   const summaryPath = env["GITHUB_STEP_SUMMARY"];
-  if (typeof summaryPath === "string" && summaryPath.length > 0) {
-    const markdown = formatMarkdownReport(report, { maxBytes: MAX_MARKDOWN_BYTES });
-    if (
-      Buffer.byteLength(markdown, "utf8") >= MAX_MARKDOWN_BYTES ||
-      !appendFileHardened(summaryPath, markdown)
-    ) {
-      report = withErrorDiagnostic(
-        report,
-        makeErrorDiagnostic(
-          "ACTION_SUMMARY_WRITE_FAILED",
-          "Failed to write GitHub step summary",
-        ),
-      );
-    }
-  }
-
-  // Step 2: $GITHUB_OUTPUT (exact 5 whitelisted scalar outputs)
   const outputPath = env["GITHUB_OUTPUT"];
-  if (typeof outputPath === "string" && outputPath.length > 0) {
-    const outputs: Readonly<Record<ActionOutputName, string>> = Object.freeze({
-      status: report.status,
-      decision: report.decision,
-      "blocking-count": String(report.summary.blockingCount),
-      "warning-count": String(report.summary.warningCount),
-      "diagnostic-count": String(report.summary.diagnosticErrorCount),
-    });
-    const block = formatGithubOutputBlock(outputs);
-    if (!appendFileHardened(outputPath, block)) {
-      report = withErrorDiagnostic(
-        report,
-        makeErrorDiagnostic(
-          "ACTION_OUTPUT_WRITE_FAILED",
-          "Failed to write GitHub Action outputs",
-        ),
-      );
+  const hasSummaryPath = typeof summaryPath === "string" && summaryPath.length > 0;
+  const hasOutputPath = typeof outputPath === "string" && outputPath.length > 0;
+  let outputFd: number | null = null;
+  let summaryWrittenBytes = 0;
+
+  try {
+    // Step 1: Pre-open hardened $GITHUB_OUTPUT handle before rendering/writing summary
+    if (hasOutputPath) {
+      outputFd = openAppendFileHardened(outputPath);
+      if (outputFd === null) {
+        report = withErrorDiagnostic(
+          report,
+          makeErrorDiagnostic(
+            "ACTION_OUTPUT_WRITE_FAILED",
+            "Failed to write GitHub Action outputs",
+          ),
+        );
+      }
+    }
+
+    // Step 2: $GITHUB_STEP_SUMMARY using current decision (already reflects output open failure)
+    if (hasSummaryPath) {
+      const markdown = formatMarkdownReport(report, { maxBytes: MAX_MARKDOWN_BYTES });
+      const summaryBytes = Buffer.byteLength(markdown, "utf8");
+      if (summaryBytes >= MAX_MARKDOWN_BYTES || !appendFileHardened(summaryPath, markdown)) {
+        report = withErrorDiagnostic(
+          report,
+          makeErrorDiagnostic(
+            "ACTION_SUMMARY_WRITE_FAILED",
+            "Failed to write GitHub step summary",
+          ),
+        );
+      } else {
+        summaryWrittenBytes = summaryBytes;
+      }
+    }
+
+    // Step 3: Write & close pre-opened $GITHUB_OUTPUT handle (exact 5 whitelisted scalar outputs)
+    if (outputFd !== null) {
+      const outputs: Readonly<Record<ActionOutputName, string>> = Object.freeze({
+        status: report.status,
+        decision: report.decision,
+        "blocking-count": String(report.summary.blockingCount),
+        "warning-count": String(report.summary.warningCount),
+        "diagnostic-count": String(report.summary.diagnosticErrorCount),
+      });
+      const block = formatGithubOutputBlock(outputs);
+      const fd = outputFd;
+      outputFd = null;
+      if (!writeAndCloseHardened(fd, block)) {
+        report = withErrorDiagnostic(
+          report,
+          makeErrorDiagnostic(
+            "ACTION_OUTPUT_WRITE_FAILED",
+            "Failed to write GitHub Action outputs",
+          ),
+        );
+        if (
+          hasSummaryPath &&
+          summaryWrittenBytes > 0 &&
+          summaryWrittenBytes + Buffer.byteLength(OUTPUT_FAILURE_SUMMARY_ADDENDUM, "utf8") <
+            MAX_MARKDOWN_BYTES
+        ) {
+          appendFileHardened(summaryPath, OUTPUT_FAILURE_SUMMARY_ADDENDUM);
+        }
+      }
+    }
+  } finally {
+    if (outputFd !== null) {
+      try {
+        closeSync(outputFd);
+      } catch {
+        // Ignore close failure on leaked-handle cleanup.
+      }
     }
   }
 
-  // Step 3: Workflow annotations + single trusted scalar status line
+  // Step 4: Workflow annotations + single trusted scalar status line
   const annotations = formatAnnotations(report);
   if (annotations.length > 0) {
     writeStdout(annotations);
   }
   writeStdout(formatStatusLine(report));
 
-  // Step 4: Exit code derived from final report decision
+  // Step 5: Exit code derived from final report decision
   return exitCodeForDecision(report.decision);
 }
 

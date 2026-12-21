@@ -1760,4 +1760,57 @@ describe("Parser audit regressions (F-01 through F-06)", () => {
       );
     }
   });
+
+  it("R14-01 (Issue #5): rejects percent-encoded shorthand YAML tag suffixes before core-tag allowlist (LF/CRLF)", () => {
+    const rejectedInputs = [
+      "!!%73tr hello",
+      "!!%73%74%72 hello",
+      "!!%69nt 42",
+      "!!%66loat 1.5",
+      "!!%62ool true",
+      '!!%6eull ""',
+      "!!%6dap { a: 1 }",
+      "!!%73eq [1]",
+      "%TAG !t! tag:yaml.org,2002:{NL}---{NL}!t!%73tr hello",
+      "%TAG ! tag:yaml.org,2002:{NL}---{NL}!%73tr hello",
+      "%TAG !t! tag:yaml.org,2002:{NL}---{NL}!%73!tr hello",
+      "%TAG !t! tag:yaml.org,2002:%73{NL}---{NL}!t!tr hello",
+      "!<tag:yaml.org,2002:%73tr> hello",
+    ];
+
+    for (const nl of ["\n", "\r\n"]) {
+      for (const tmpl of rejectedInputs) {
+        const src = `${tmpl.replaceAll("{NL}", nl)}${nl}`;
+        assertDiagnosticError(
+          parseSafeYaml(src, "pct-tag.yaml"),
+          "PARSE_YAML_UNSUPPORTED_TAG",
+        );
+      }
+
+      const validCases = [
+        "!!str 123",
+        '!!int "42"',
+        '!!float "1.5"',
+        '!!bool "true"',
+        '!!null ""',
+        "!!map { a: 1 }",
+        "!!seq [1]",
+        `%TAG !t! tag:yaml.org,2002:${nl}---${nl}!t!str 123`,
+        "!<tag:yaml.org,2002:str> 123",
+      ];
+      for (const src of validCases) {
+        assert.equal(parseSafeYaml(`${src}${nl}`, "valid-tag.yaml").ok, true, `Expected ok: ${src}`);
+      }
+    }
+
+    const start = performance.now();
+    const manyValid = Array.from({ length: 20_000 }, (_, i) => `k${i}: !!str v${i}`).join("\n") + "\n";
+    assert.equal(parseSafeYaml(manyValid, "many-valid-tags.yaml").ok, true);
+    const elapsedMs = performance.now() - start;
+    assert.equal(
+      elapsedMs < 1_500,
+      true,
+      `Expected linear-time shorthand tag check (<1500ms), got ${elapsedMs.toFixed(1)}ms`,
+    );
+  });
 });
