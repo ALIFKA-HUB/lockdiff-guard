@@ -56,7 +56,7 @@ Scalar outputs written to `$GITHUB_OUTPUT`:
 The Action also writes:
 
 - **Job Summary (`$GITHUB_STEP_SUMMARY`):** sanitized Markdown report capped under `512 KiB` UTF-8 (`Buffer.byteLength`). The decision headline, offline scope, and suppressions sit at the top so truncation never hides them or alters counts or exit decisions.
-- **Workflow annotations:** `::error::` and `::warning::` lines capped at `9 + 1` (9 items plus 1 overflow summary line) per level. Error-level diagnostics are emitted before blocking findings so scan errors are never pushed out by overflow.
+- **Workflow annotations:** `::error::` and `::warning::` lines capped at up to 10 annotations per level (when more than 10 items exist, 9 items plus 1 overflow summary line). Error-level diagnostics are emitted before blocking findings so scan errors are never pushed out by overflow.
 
 ## CLI (`npx lockdiff-guard`)
 
@@ -98,10 +98,10 @@ Evaluation pipeline order:
 
 1. Evaluate all 28 rules to produce candidate findings.
 2. Apply explicit suppressions (`--ignore-rule` and HTTPS-only `--allow-host`) before deduplication. Diagnostics are never suppressed.
-3. Deduplicate monotonically per `(file, changeKey)` (highest severity wins; ties break against secondary rules `LD020`/`LD022`, then code-point order; other rule IDs are recorded in `[merged: ...]`).
+3. Deduplicate monotonically per `(file, changeKey)` (highest severity wins; ties break against secondary rules `LD020`/`LD022`, then UTF-16 code-unit order; other rule IDs are recorded in `[merged: ...]`).
 4. Apply `--fail-on` threshold to compute `blockingCount`, `warningCount`, and `bySeverity`.
 5. Apply incomplete precedence: any error-level diagnostic forces `status: "incomplete"`, `decision: "error"`, and exit code `2`.
-6. Sort findings, diagnostics, files, and suppressions in deterministic UTF-16 code-point order across operating systems.
+6. Sort findings, diagnostics, files, and suppressions in deterministic UTF-16 code-unit order across operating systems.
 
 Newly added lockfiles (baseline scans) are evaluated by addition/absolute rules (`LD002`, `LD003`, `LD013`, `LD014`, `LD016`, `LD017`, `LD018`, `LD019`, `LD030`, `LD031`, `LD032`, `LD041`) and policy rules (`LD004`–`LD009`, `LD014`, `LD015`, `LD018`). Deleted lockfiles are recorded as `deleted` without failing the scan; deleted policy files are compared against an empty head policy so removals of protective settings still trigger `LD007`, `LD008`, or `LD009`.
 
