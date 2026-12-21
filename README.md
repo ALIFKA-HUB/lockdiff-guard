@@ -2,7 +2,7 @@
 
 `lockdiff-guard` is a read-only, offline security gatekeeper that diffs lockfiles and local package-manager policy files between two Git commits. It helps pull request reviewers see which structural or policy settings changed, why each change matters, and whether the check passed, blocked, or failed incomplete.
 
-- **Version:** `0.1.0`
+- **Version:** `0.1.1`
 - **Supported lockfiles:** `package-lock.json` v3 (`npm-v3`), `pnpm-lock.yaml` v9.0 (`pnpm-v9`)
 - **Supported policy files:** `pnpm-workspace.yaml`, `package.json`, `.npmrc`
 - **Offline:** zero HTTP client imports and no network calls at runtime

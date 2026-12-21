@@ -20980,7 +20980,7 @@ function evaluateAllRules(changeSet) {
 __name(evaluateAllRules, "evaluateAllRules");
 
 // src/core/scan.ts
-var DEFAULT_TOOL_VERSION = "0.1.0";
+var DEFAULT_TOOL_VERSION = "0.1.1";
 var DEFAULT_OFFLINE_SCOPE = Object.freeze({
   npmV3: "npm v3 lockfile metadata (hasInstallScript, resolved, integrity, bin, inBundle) is inspected offline; registry packument install scripts are not fetched.",
   pnpmV9: "pnpm v9.0 lockfile metadata (resolution, prepare, hasBin, patched, overrides, patchedDependencies) is inspected offline; registry install scripts and binNames are not observable offline.",
