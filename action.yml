@@ -1,5 +1,8 @@
 name: "lockdiff-guard"
 description: "Offline PR lockfile-diff and policy security gatekeeper for npm v3 and pnpm v9"
+branding:
+  icon: "shield"
+  color: "blue"
 inputs:
   fail-on:
     description: "Minimum severity that fails the check (critical, high, medium, none)"
