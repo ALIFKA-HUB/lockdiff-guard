@@ -164,7 +164,7 @@ function gitRun(cwd: string, args: string[]): string {
 
 describe("scan-pipeline constants & honesty", () => {
   it("exports expected defaults and frozen rule sets", () => {
-    assert.equal(DEFAULT_TOOL_VERSION, "0.1.0");
+    assert.equal(DEFAULT_TOOL_VERSION, "0.1.1");
     assert.equal(Object.isFrozen(DEFAULT_OFFLINE_SCOPE), true);
     assert.deepEqual([...ALLOW_HOST_ELIGIBLE_RULES].sort(), ["LD010", "LD011", "LD015", "LD016"]);
     assert.deepEqual([...SECONDARY_DEDUP_RULES].sort(), ["LD020", "LD022"]);

@@ -43,7 +43,7 @@ import {
 } from "./model.js";
 import { VALID_RULE_IDS, evaluateAllRules } from "../rules/index.js";
 
-export const DEFAULT_TOOL_VERSION = "0.1.0";
+export const DEFAULT_TOOL_VERSION = "0.1.1";
 
 export const DEFAULT_OFFLINE_SCOPE: OfflineScopeReport = Object.freeze({
   npmV3:

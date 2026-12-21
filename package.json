@@ -1,6 +1,6 @@
 {
   "name": "lockdiff-guard",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Offline-first PR lockfile-diff security gatekeeper for package-lock.json v3 and pnpm-lock.yaml v9",
   "license": "MIT",
   "type": "module",

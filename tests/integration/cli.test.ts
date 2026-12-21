@@ -438,7 +438,7 @@ describe("cli fail-closed validation and secret safety", () => {
 
       const verRes = await runCliCapture(["--version"]);
       assert.equal(verRes.exitCode, 0);
-      assert.equal(verRes.stdout, "0.1.0\n");
+      assert.equal(verRes.stdout, "0.1.1\n");
       assert.equal(verRes.stderr, "");
 
       const internalRes = await runCliCapture(["--base", "main", "--format", "json"]);
