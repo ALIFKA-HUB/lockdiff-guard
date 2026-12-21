@@ -20,7 +20,7 @@ body:
     attributes:
       label: lockdiff-guard version
       description: Version tag or pinned Action commit SHA.
-      placeholder: "v0.1.0 / 92b7bb248723dfe07e97096251195715b67ab782"
+      placeholder: "v0.1.1 / 05795ac55e797b64b2bddf86f4508c48cd9c1c01"
     validations:
       required: true
   - type: input

@@ -13,4 +13,4 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
-      - uses: ALIFKA-HUB/lockdiff-guard@92b7bb248723dfe07e97096251195715b67ab782 # v0.1.0
+      - uses: ALIFKA-HUB/lockdiff-guard@05795ac55e797b64b2bddf86f4508c48cd9c1c01 # v0.1.1

@@ -23,10 +23,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 2 }
-      - uses: ALIFKA-HUB/lockdiff-guard@<40-char-sha> # v0.1.0
+      - uses: ALIFKA-HUB/lockdiff-guard@05795ac55e797b64b2bddf86f4508c48cd9c1c01 # v0.1.1
 ```
 
-Replace `<40-char-sha>` with the full 40-character commit SHA of the `v0.1.0` release tag. Pinning third-party Actions to a full commit SHA prevents tag mutation from changing what executes in CI.
+`05795ac55e797b64b2bddf86f4508c48cd9c1c01` is the full 40-character commit SHA of the `v0.1.1` release tag. Pinning third-party Actions to a full commit SHA prevents tag mutation from changing what executes in CI.
 
 - Use `fetch-depth: 2` with the default `pull_request` merge commit checkout so the Action can verify the two parent commits.
 - Use `fetch-depth: 0` if your workflow checks out `github.event.pull_request.head.sha` explicitly instead of the synthetic merge commit.
@@ -294,8 +294,8 @@ CI validates the test suite and bundle gates on Node.js `20`, `22`, and `24` acr
 ## Bundled Action Artifact
 
 - **File:** `dist/index.js`
-- **Size:** `859,179` bytes
-- **SHA-256:** `371a8f1065fc1e9e42b01eeb4ce7fa2cec55b37f30866d284fca455977ba6e2c`
+- **Size:** `860,985` bytes
+- **SHA-256:** `dc4f87e636e6a30ea5e7be2995e18fecf3f0888e8bdbd61d388084516059003c`
 - **Inputs:** `94` files strictly under `src/` and `node_modules/yaml/`
 - **Third-party notice:** The upstream `yaml@2.9.1` ISC copyright and permission notice is embedded verbatim in the `/*! ... */` header banner of `dist/index.js`. The repository itself remains MIT-licensed in [LICENSE](LICENSE).
 
