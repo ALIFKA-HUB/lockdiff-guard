@@ -1,4 +1,5 @@
 import { canonicalizeUrl, compareCodePoint } from "../core/canonical.js";
+import { checkScalarBytes, MAX_SCALAR_BYTES } from "../core/limits.js";
 import {
   DIAGNOSTIC_LEVEL_RANK,
   SEVERITY_RANK,
@@ -330,8 +331,20 @@ function peelUrlTokenEnd(input: string, start: number, rawEnd: number): number {
   return end;
 }
 
-function encodeSingleQuotes(url: string): string {
-  return url.includes("'") ? url.replaceAll("'", "%27") : url;
+function finalizePublicUrl(url: string): string {
+  if (!url.includes("'")) {
+    return checkScalarBytes(url, MAX_SCALAR_BYTES).ok ? url : INVALID_URL_PLACEHOLDER;
+  }
+  let quoteCount = 0;
+  for (let i = 0; i < url.length; i += 1) {
+    if (url.charCodeAt(i) === 0x27 /* "'" */) {
+      quoteCount += 1;
+    }
+  }
+  if (Buffer.byteLength(url, "utf8") + quoteCount * 2 > MAX_SCALAR_BYTES) {
+    return INVALID_URL_PLACEHOLDER;
+  }
+  return url.replaceAll("'", "%27");
 }
 
 function redactUrlToken(token: string): string {
@@ -345,7 +358,7 @@ function redactUrlToken(token: string): string {
       const basePart = token.slice(0, qIdx);
       const baseRes = canonicalizeUrl(basePart);
       return baseRes.ok
-        ? encodeSingleQuotes(`${baseRes.value.publicUrl}?${REDACTED_MARKER}`)
+        ? finalizePublicUrl(`${baseRes.value.publicUrl}?${REDACTED_MARKER}`)
         : INVALID_URL_PLACEHOLDER;
     }
     if (hasOpaqueQueryInRawUrl(token)) {
@@ -354,12 +367,12 @@ function redactUrlToken(token: string): string {
       const pubQIdx = fullRes.value.publicUrl.indexOf("?");
       const basePublic =
         pubQIdx === -1 ? fullRes.value.publicUrl : fullRes.value.publicUrl.slice(0, pubQIdx);
-      return encodeSingleQuotes(`${basePublic}?${REDACTED_MARKER}`);
+      return finalizePublicUrl(`${basePublic}?${REDACTED_MARKER}`);
     }
   }
 
   const res = canonicalizeUrl(token);
-  return res.ok ? encodeSingleQuotes(res.value.publicUrl) : INVALID_URL_PLACEHOLDER;
+  return res.ok ? finalizePublicUrl(res.value.publicUrl) : INVALID_URL_PLACEHOLDER;
 }
 
 export function redactEmbeddedUrls(input: string): string {

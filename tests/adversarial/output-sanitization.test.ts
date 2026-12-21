@@ -14,6 +14,7 @@ import {
   TERMINAL_MAX_WIDTH,
 } from "../../src/reporters/terminal.js";
 import { runScan } from "../../src/core/scan.js";
+import { MAX_SCALAR_BYTES } from "../../src/core/limits.js";
 import type {
   CandidateFinding,
   Diagnostic,
@@ -1857,5 +1858,40 @@ describe("Round 2 regressions — P2-1, P3-1, P2-2", () => {
       qAB[9],
       "::error title=lockdiff-guard%3A overflow::...and 2 more items — see Job Summary",
     );
+  });
+
+  it("Issue #3: enforces MAX_SCALAR_BYTES after encoding single quotes in redactEmbeddedUrls", () => {
+    const origin = "https://example.org/";
+    const exactOk = `${origin}${"a".repeat(MAX_SCALAR_BYTES - 23)}'`;
+    const exactOkOut = redactEmbeddedUrls(exactOk);
+    assert.equal(exactOkOut.endsWith("%27"), true);
+    assert.equal(Buffer.byteLength(exactOkOut, "utf8"), MAX_SCALAR_BYTES);
+    assert.equal(redactEmbeddedUrls(exactOkOut), exactOkOut);
+
+    const overOne = `${origin}${"a".repeat(MAX_SCALAR_BYTES - 22)}'`;
+    const overOneOut = redactEmbeddedUrls(overOne);
+    assert.equal(overOneOut, "<invalid-url>");
+    assert.equal(redactEmbeddedUrls(overOneOut), overOneOut);
+
+    const quoteBomb = `${origin}${"'".repeat(500_000)}?token=SECRET`;
+    const quoteBombOut = redactEmbeddedUrls(quoteBomb);
+    assert.equal(quoteBombOut, "<invalid-url>");
+    assert.equal(quoteBombOut.includes("SECRET"), false);
+    assert.ok(Buffer.byteLength(quoteBombOut, "utf8") <= MAX_SCALAR_BYTES);
+
+    const preRedactedOk = `${origin}${"a".repeat(MAX_SCALAR_BYTES - 34)}'?<redacted>`;
+    const preRedactedOkOut = redactEmbeddedUrls(preRedactedOk);
+    assert.equal(preRedactedOkOut.endsWith("%27?<redacted>"), true);
+    assert.equal(Buffer.byteLength(preRedactedOkOut, "utf8"), MAX_SCALAR_BYTES);
+    assert.equal(redactEmbeddedUrls(preRedactedOkOut), preRedactedOkOut);
+
+    const preRedactedOver = `${origin}${"a".repeat(MAX_SCALAR_BYTES - 33)}'?<redacted>`;
+    const preRedactedOverOut = redactEmbeddedUrls(preRedactedOver);
+    assert.equal(preRedactedOverOut, "<invalid-url>");
+
+    const opaqueOver = `${origin}${"a".repeat(MAX_SCALAR_BYTES - 33)}'?OPAQUE_SECRET`;
+    const opaqueOverOut = redactEmbeddedUrls(opaqueOver);
+    assert.equal(opaqueOverOut, "<invalid-url>");
+    assert.equal(opaqueOverOut.includes("OPAQUE_SECRET"), false);
   });
 });
