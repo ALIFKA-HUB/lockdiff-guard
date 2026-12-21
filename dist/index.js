@@ -9012,6 +9012,7 @@ var MIN_GIT_MAJOR = 2;
 var MIN_GIT_MINOR = 45;
 var GIT_VERSION_RE = /^git version (\d+)\.(\d+)(?:\.(\d+))?(?:[^0-9A-Za-z]|$)/;
 var UNSUPPORTED_GIT_VERSION_MESSAGE = "Git 2.45.0 or newer is required for offline acquisition hardening";
+var OUTPUT_TOO_LARGE_MESSAGE = "Git command output exceeded maximum buffer size";
 var VERIFIED_GIT_VERSIONS = /* @__PURE__ */ new Map();
 var METADATA_MAX_BUFFER = 1024 * 1024;
 var DIFF_MAX_BUFFER = 16 * 1024 * 1024;
@@ -9329,7 +9330,7 @@ function execFileSafe(executable, args, cwd, maxBuffer, timeoutMs, parentEnv) {
             resolve({
               ok: false,
               code: "GIT_OUTPUT_TOO_LARGE",
-              message: "Git command output exceeded maximum buffer size"
+              message: OUTPUT_TOO_LARGE_MESSAGE
             });
             return;
           }
@@ -9425,10 +9426,7 @@ async function revParseCommit(ref, cwd, options) {
     options
   );
   if (!res.ok) {
-    return {
-      ok: false,
-      errorCode: res.code === "GIT_TIMEOUT" || res.code === "GIT_UNSUPPORTED_VERSION" ? res.code : "GIT_COMMAND_FAILED"
-    };
+    return { ok: false, errorCode: res.code };
   }
   const sha = decodeSingleLine(res.stdout);
   if (sha === null || !isNonZeroHexCommitSha(sha)) {
@@ -9448,10 +9446,7 @@ async function runMergeBase(baseCommit, headCommit, cwd, options) {
     options
   );
   if (!res.ok) {
-    return {
-      ok: false,
-      errorCode: res.code === "GIT_TIMEOUT" || res.code === "GIT_UNSUPPORTED_VERSION" ? res.code : "GIT_COMMAND_FAILED"
-    };
+    return { ok: false, errorCode: res.code };
   }
   const sha = decodeSingleLine(res.stdout);
   if (sha === null || !isNonZeroHexCommitSha(sha) || sha.length !== baseCommit.length) {
@@ -9468,23 +9463,9 @@ async function checkNotShallow(cwd, options, shallowMessage, baseCommit = null, 
     options
   );
   if (!shallowRes.ok) {
-    if (shallowRes.code === "GIT_TIMEOUT") {
-      return failedRef(
-        "GIT_TIMEOUT",
-        "Git command timed out while checking repository depth",
-        baseCommit,
-        headCommit
-      );
-    }
-    if (shallowRes.code === "GIT_UNSUPPORTED_VERSION") {
-      return failedRef(
-        "GIT_UNSUPPORTED_VERSION",
-        UNSUPPORTED_GIT_VERSION_MESSAGE,
-        baseCommit,
-        headCommit
-      );
-    }
-    return failedRef(
+    return mapGitError(
+      shallowRes.code,
+      "Git command timed out while checking repository depth",
       "GIT_COMMAND_FAILED",
       "Unable to verify repository shallow status",
       baseCommit,
@@ -9507,18 +9488,21 @@ async function checkNotShallow(cwd, options, shallowMessage, baseCommit = null, 
 }
 __name(checkNotShallow, "checkNotShallow");
 function mapGitError(errorCode, timeoutMessage, fallbackCode, fallbackMessage, baseCommit = null, headCommit = null) {
-  if (errorCode === "GIT_TIMEOUT") {
-    return failedRef("GIT_TIMEOUT", timeoutMessage, baseCommit, headCommit);
+  switch (errorCode) {
+    case "GIT_TIMEOUT":
+      return failedRef("GIT_TIMEOUT", timeoutMessage, baseCommit, headCommit);
+    case "GIT_OUTPUT_TOO_LARGE":
+      return failedRef("GIT_OUTPUT_TOO_LARGE", OUTPUT_TOO_LARGE_MESSAGE, baseCommit, headCommit);
+    case "GIT_UNSUPPORTED_VERSION":
+      return failedRef(
+        "GIT_UNSUPPORTED_VERSION",
+        UNSUPPORTED_GIT_VERSION_MESSAGE,
+        baseCommit,
+        headCommit
+      );
+    case "GIT_COMMAND_FAILED":
+      return failedRef(fallbackCode, fallbackMessage, baseCommit, headCommit);
   }
-  if (errorCode === "GIT_UNSUPPORTED_VERSION") {
-    return failedRef(
-      "GIT_UNSUPPORTED_VERSION",
-      UNSUPPORTED_GIT_VERSION_MESSAGE,
-      baseCommit,
-      headCommit
-    );
-  }
-  return failedRef(fallbackCode, fallbackMessage, baseCommit, headCommit);
 }
 __name(mapGitError, "mapGitError");
 async function resolveActionRefs(input) {
@@ -9532,13 +9516,12 @@ async function resolveActionRefs(input) {
     input
   );
   if (!revList.ok) {
-    if (revList.code === "GIT_TIMEOUT") {
-      return failedRef("GIT_TIMEOUT", "Git command timed out while inspecting HEAD");
-    }
-    if (revList.code === "GIT_UNSUPPORTED_VERSION") {
-      return failedRef("GIT_UNSUPPORTED_VERSION", UNSUPPORTED_GIT_VERSION_MESSAGE);
-    }
-    return failedRef("GIT_COMMAND_FAILED", "Unable to inspect HEAD commit");
+    return mapGitError(
+      revList.code,
+      "Git command timed out while inspecting HEAD",
+      "GIT_COMMAND_FAILED",
+      "Unable to inspect HEAD commit"
+    );
   }
   const line = decodeSingleLine(revList.stdout);
   const tokens = line === null || line.length === 0 ? [] : line.split(" ");
